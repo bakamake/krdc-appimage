@@ -1,0 +1,33 @@
+name: Release KRDC AppImage
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - run: |
+          sudo apt-get update
+          sudo apt-get install -y distrobox podman uidmap
+          distrobox create -n archbox -i archlinux:latest --yes
+      - run: |
+          git clone https://github.com/pkgforge-dev/Anylinux-AppImages ../Anylinux-AppImages
+          ./build-krdc.sh
+      - run: |
+          image=$(ls KRDC-*-x86_64.AppImage | head -1)
+          tag=${image#KRDC-}
+          tag=v${tag%-x86_64.AppImage}
+          if gh release view "$tag" >/dev/null 2>&1; then
+            gh release upload "$tag" "$image" --clobber
+          else
+            gh release create "$tag" "$image" --title "$tag"
+          fi
+        env:
+          GH_TOKEN: ${{ github.token }}
